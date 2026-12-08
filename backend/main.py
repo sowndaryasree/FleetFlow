@@ -4,7 +4,7 @@ from collections import defaultdict
 from datetime import datetime
 from typing import Optional
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import APIRouter, Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from openpyxl import Workbook
@@ -15,7 +15,8 @@ from sqlalchemy.orm import Session
 import models
 from database import engine, get_db
 
-app = FastAPI(title="FleetFlow API", root_path="/api")
+app = FastAPI(title="FleetFlow API")
+router = APIRouter(prefix="/api")
 
 models.Base.metadata.create_all(bind=engine)
 
@@ -52,7 +53,7 @@ class LoginRequest(BaseModel):
     password: str
 
 
-@app.post("/login")
+@router.post("/login")
 def login(payload: LoginRequest, db: Session = Depends(get_db)):
     user = db.query(models.User).filter(models.User.username == payload.username.strip()).first()
     if user and user.password == payload.password:
@@ -68,12 +69,12 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
 
 # ---------------- VEHICLES ----------------
 
-@app.get("/get_vehicles")
+@router.get("/get_vehicles")
 def get_vehicles(db: Session = Depends(get_db)):
     return db.query(models.Vehicle).order_by(models.Vehicle.id.desc()).all()
 
 
-@app.post("/add_vehicle")
+@router.post("/add_vehicle")
 def add_vehicle(
     vehicle_name: str,
     vehicle_number: str,
@@ -100,7 +101,7 @@ def add_vehicle(
     return {"message": "Vehicle added"}
 
 
-@app.put("/update_vehicle/{id}")
+@router.put("/update_vehicle/{id}")
 def update_vehicle(
     id: int,
     vehicle_name: str,
@@ -121,7 +122,7 @@ def update_vehicle(
     return {"message": "Vehicle updated"}
 
 
-@app.delete("/delete_vehicle/{id}")
+@router.delete("/delete_vehicle/{id}")
 def delete_vehicle(id: int, db: Session = Depends(get_db)):
     vehicle = db.query(models.Vehicle).filter(models.Vehicle.id == id).first()
     if not vehicle:
@@ -133,12 +134,12 @@ def delete_vehicle(id: int, db: Session = Depends(get_db)):
 
 # ---------------- DRIVERS ----------------
 
-@app.get("/get_drivers")
+@router.get("/get_drivers")
 def get_drivers(db: Session = Depends(get_db)):
     return db.query(models.Driver).order_by(models.Driver.id.desc()).all()
 
 
-@app.post("/add_driver")
+@router.post("/add_driver")
 def add_driver(name: str, phone: str, license_number: str = "", db: Session = Depends(get_db)):
     if not name.strip() or not phone.strip():
         raise HTTPException(status_code=400, detail="Driver name and phone are required")
@@ -153,7 +154,7 @@ def add_driver(name: str, phone: str, license_number: str = "", db: Session = De
     return {"message": "Driver added"}
 
 
-@app.put("/update_driver/{id}")
+@router.put("/update_driver/{id}")
 def update_driver(id: int, name: str, phone: str, license_number: str = "", db: Session = Depends(get_db)):
     driver = db.query(models.Driver).filter(models.Driver.id == id).first()
     if not driver:
@@ -166,7 +167,7 @@ def update_driver(id: int, name: str, phone: str, license_number: str = "", db: 
     return {"message": "Driver updated"}
 
 
-@app.delete("/delete_driver/{id}")
+@router.delete("/delete_driver/{id}")
 def delete_driver(id: int, db: Session = Depends(get_db)):
     driver = db.query(models.Driver).filter(models.Driver.id == id).first()
     if not driver:
@@ -178,12 +179,12 @@ def delete_driver(id: int, db: Session = Depends(get_db)):
 
 # ---------------- TRIPS ----------------
 
-@app.get("/get_trips")
+@router.get("/get_trips")
 def get_trips(db: Session = Depends(get_db)):
     return db.query(models.Trip).order_by(models.Trip.id.desc()).all()
 
 
-@app.post("/add_trip")
+@router.post("/add_trip")
 def add_trip(
     vehicle: str,
     driver: str,
@@ -229,7 +230,7 @@ def add_trip(
     return {"message": "Trip added"}
 
 
-@app.put("/update_trip/{id}")
+@router.put("/update_trip/{id}")
 def update_trip(
     id: int,
     vehicle: str,
@@ -277,7 +278,7 @@ def update_trip(
     return {"message": "Trip updated"}
 
 
-@app.delete("/delete_trip/{id}")
+@router.delete("/delete_trip/{id}")
 def delete_trip(id: int, db: Session = Depends(get_db)):
     trip = db.query(models.Trip).filter(models.Trip.id == id).first()
     if not trip:
@@ -289,12 +290,12 @@ def delete_trip(id: int, db: Session = Depends(get_db)):
 
 # ---------------- FUEL ----------------
 
-@app.get("/get_fuel")
+@router.get("/get_fuel")
 def get_fuel(db: Session = Depends(get_db)):
     return db.query(models.Fuel).order_by(models.Fuel.id.desc()).all()
 
 
-@app.post("/add_fuel")
+@router.post("/add_fuel")
 def add_fuel(
     vehicle: str,
     fuel_type: str,
@@ -321,7 +322,7 @@ def add_fuel(
     return {"message": "Fuel added"}
 
 
-@app.put("/update_fuel/{id}")
+@router.put("/update_fuel/{id}")
 def update_fuel(
     id: int,
     vehicle: str,
@@ -347,7 +348,7 @@ def update_fuel(
     return {"message": "Fuel updated"}
 
 
-@app.delete("/delete_fuel/{id}")
+@router.delete("/delete_fuel/{id}")
 def delete_fuel(id: int, db: Session = Depends(get_db)):
     fuel = db.query(models.Fuel).filter(models.Fuel.id == id).first()
     if not fuel:
@@ -359,12 +360,12 @@ def delete_fuel(id: int, db: Session = Depends(get_db)):
 
 # ---------------- MAINTENANCE ----------------
 
-@app.get("/get_maintenance")
+@router.get("/get_maintenance")
 def get_maintenance(db: Session = Depends(get_db)):
     return db.query(models.Maintenance).order_by(models.Maintenance.id.desc()).all()
 
 
-@app.post("/add_maintenance")
+@router.post("/add_maintenance")
 def add_maintenance(
     vehicle: str,
     maintenance_type: str,
@@ -388,7 +389,7 @@ def add_maintenance(
     return {"message": "Maintenance added"}
 
 
-@app.put("/update_maintenance/{id}")
+@router.put("/update_maintenance/{id}")
 def update_maintenance(
     id: int,
     vehicle: str,
@@ -411,7 +412,7 @@ def update_maintenance(
     return {"message": "Maintenance updated"}
 
 
-@app.delete("/delete_maintenance/{id}")
+@router.delete("/delete_maintenance/{id}")
 def delete_maintenance(id: int, db: Session = Depends(get_db)):
     record = db.query(models.Maintenance).filter(models.Maintenance.id == id).first()
     if not record:
@@ -423,12 +424,12 @@ def delete_maintenance(id: int, db: Session = Depends(get_db)):
 
 # ---------------- SALARY ----------------
 
-@app.get("/get_salary")
+@router.get("/get_salary")
 def get_salary(db: Session = Depends(get_db)):
     return db.query(models.Salary).order_by(models.Salary.id.desc()).all()
 
 
-@app.post("/add_salary")
+@router.post("/add_salary")
 def add_salary(
     driver_name: str,
     amount: float,
@@ -450,7 +451,7 @@ def add_salary(
     return {"message": "Salary added"}
 
 
-@app.put("/update_salary/{id}")
+@router.put("/update_salary/{id}")
 def update_salary(
     id: int,
     driver_name: str,
@@ -471,7 +472,7 @@ def update_salary(
     return {"message": "Salary updated"}
 
 
-@app.delete("/delete_salary/{id}")
+@router.delete("/delete_salary/{id}")
 def delete_salary(id: int, db: Session = Depends(get_db)):
     salary = db.query(models.Salary).filter(models.Salary.id == id).first()
     if not salary:
@@ -483,7 +484,7 @@ def delete_salary(id: int, db: Session = Depends(get_db)):
 
 # ---------------- ATTENDANCE ----------------
 
-@app.get("/get_attendance")
+@router.get("/get_attendance")
 def get_attendance(db: Session = Depends(get_db)):
     rows = db.query(models.Attendance).all()
     return [
@@ -492,7 +493,7 @@ def get_attendance(db: Session = Depends(get_db)):
     ]
 
 
-@app.post("/add_attendance")
+@router.post("/add_attendance")
 def add_attendance(driver_name: str, date: str, status: str, db: Session = Depends(get_db)):
     date_obj = parse_date(date)
     if not date_obj:
@@ -527,7 +528,7 @@ def add_attendance(driver_name: str, date: str, status: str, db: Session = Depen
 
 # ---------------- ANALYTICS & REPORTS ----------------
 
-@app.get("/monthly_report")
+@router.get("/monthly_report")
 def monthly_report(db: Session = Depends(get_db)):
     trips = db.query(models.Trip).all()
     monthly = defaultdict(float)
@@ -537,7 +538,7 @@ def monthly_report(db: Session = Depends(get_db)):
     return dict(sorted(monthly.items()))
 
 
-@app.get("/vehicle_report")
+@router.get("/vehicle_report")
 def vehicle_report(db: Session = Depends(get_db)):
     trips = db.query(models.Trip).all()
     fuel = db.query(models.Fuel).all()
@@ -554,7 +555,7 @@ def vehicle_report(db: Session = Depends(get_db)):
     return {k: round(v, 2) for k, v in net_by_vehicle.items()}
 
 
-@app.get("/export_full_report")
+@router.get("/export_full_report")
 def export_full_report(db: Session = Depends(get_db)):
     wb = Workbook()
     default_sheet = wb.active
@@ -637,3 +638,6 @@ def export_full_report(db: Session = Depends(get_db)):
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": "attachment; filename=fleetflow_report.xlsx"},
     )
+
+
+app.include_router(router)
