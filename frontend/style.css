@@ -370,7 +370,6 @@ canvas {
 /* ================= MOBILE & TABLET RESPONSIVE ================= */
 @media (max-width: 900px) {
   body {
-    flex-direction: column;
     overflow-x: hidden;
   }
 
@@ -383,18 +382,31 @@ canvas {
     min-height: unset;
     padding: 12px 14px;
     border-right: none;
-    border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.08));
-    flex-direction: column;
+    border-bottom: 1px solid var(--border);
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
     gap: 10px;
   }
 
   .brand {
     margin-bottom: 0;
     padding: 0;
-    justify-content: space-between;
+    order: 1;
+  }
+
+  .logout-btn {
+    width: auto;
+    margin-top: 0;
+    padding: 7px 14px;
+    font-size: 13px;
+    order: 2;
   }
 
   .nav-links {
+    order: 3;
+    width: 100%;
     flex-direction: row;
     overflow-x: auto;
     gap: 6px;
@@ -407,63 +419,57 @@ canvas {
     display: none;
   }
 
-  .sidebar a,
-  .nav-link {
+  .sidebar a {
     white-space: nowrap;
     padding: 8px 12px;
     font-size: 13px;
     flex-shrink: 0;
   }
 
-  .main-content,
-  .content,
-  main {
-    margin-left: 0 !important;
-    width: 100% !important;
-    max-width: 100vw;
-    padding: 16px 14px !important;
+  .sidebar a.active {
+    border-left: none;
+    border-bottom: 2px solid var(--accent);
   }
 
-  .page-header,
-  .header-bar,
-  .topbar {
+  .main {
+    margin-left: 0;
+    width: 100%;
+    max-width: 100%;
+    padding: 18px 14px;
+  }
+
+  .page-header {
     flex-direction: column;
-    align-items: flex-start !important;
+    align-items: flex-start;
     gap: 12px;
   }
 
-  .stats-grid,
+  .page-header h1 {
+    font-size: 22px;
+  }
+
   .kpi-grid,
-  .cards-grid,
-  .charts-grid {
-    grid-template-columns: 1fr !important;
-    gap: 12px;
-  }
-
   .form-grid,
-  .grid-2,
-  .grid-3,
-  .grid-4 {
-    grid-template-columns: 1fr !important;
+  .chart-grid {
+    grid-template-columns: 1fr;
     gap: 12px;
   }
 
   input,
-  select,
-  textarea {
-    font-size: 16px !important;
+  select {
+    font-size: 16px;
+  }
+
+  .btn-row button,
+  .page-header button {
     width: 100%;
   }
 
-  .btn,
-  button[type="submit"] {
-    width: 100%;
-    justify-content: center;
+  .panel {
+    padding: 16px;
   }
 
-  .table-container,
-  .table-wrapper,
-  .card {
+  .table-wrap {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
   }
@@ -477,14 +483,26 @@ canvas {
   td {
     padding: 10px 8px;
   }
+
+  .calendar {
+    gap: 6px;
+  }
+
+  .day {
+    padding: 12px 4px;
+    font-size: 13px;
+  }
+
+  .legend {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
 }
 
 @media (max-width: 480px) {
-  .login-card,
-  .auth-card {
-    width: 92% !important;
-    padding: 24px 18px !important;
-    margin: 16px auto;
+  .login-box {
+    width: 92%;
+    padding: 28px 20px;
   }
 
   .brand-title {
