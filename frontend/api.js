@@ -1,3 +1,45 @@
+document.addEventListener("DOMContentLoaded", () => {
+  const sidebar = document.querySelector(".sidebar");
+  if (!sidebar) return;
+
+  // Create mobile top bar with hamburger button
+  const topbar = document.createElement("header");
+  topbar.className = "mobile-topbar";
+  topbar.innerHTML = `
+    <button type="button" class="menu-toggle" aria-label="Open menu">☰</button>
+    <span class="mobile-brand">FleetFlow</span>
+  `;
+  document.body.prepend(topbar);
+
+  // Create dark backdrop overlay when sidebar is open
+  const backdrop = document.createElement("div");
+  backdrop.className = "sidebar-backdrop";
+  document.body.appendChild(backdrop);
+
+  const toggleBtn = topbar.querySelector(".menu-toggle");
+
+  function openDrawer() {
+    sidebar.classList.add("open");
+    backdrop.classList.add("open");
+    document.body.style.overflow = "hidden";
+  }
+
+  function closeDrawer() {
+    sidebar.classList.remove("open");
+    backdrop.classList.remove("open");
+    document.body.style.overflow = "";
+  }
+
+  toggleBtn.addEventListener("click", () => {
+    sidebar.classList.contains("open") ? closeDrawer() : openDrawer();
+  });
+
+  backdrop.addEventListener("click", closeDrawer);
+
+  sidebar.querySelectorAll("a").forEach((link) => {
+    link.addEventListener("click", closeDrawer);
+  });
+});
 if (!document.querySelector('meta[name="viewport"]')) {
   const meta = document.createElement("meta");
   meta.name = "viewport";
