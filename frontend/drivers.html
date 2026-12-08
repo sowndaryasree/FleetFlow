@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Drivers — FleetFlow</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="api.js"></script>
+  <script>requireAuth();</script>
+</head>
+<body>
+  <div class="sidebar"></div>
+
+  <div class="main">
+    <div class="page-header">
+      <div>
+        <h1>Drivers</h1>
+        <p class="page-subtitle">Manage driver contacts and license details.</p>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2 id="formTitle">Add Driver</h2>
+      <div class="form-grid">
+        <div class="field">
+          <label>Driver Name</label>
+          <input id="driver_name" placeholder="Full Name">
+        </div>
+        <div class="field">
+          <label>Phone Number</label>
+          <input id="driver_phone" placeholder="10-digit mobile">
+        </div>
+        <div class="field">
+          <label>License Number (Optional)</label>
+          <input id="license_number" placeholder="DL Number">
+        </div>
+      </div>
+      <div class="btn-row">
+        <button id="saveBtn" onclick="saveDriver()">Add Driver</button>
+        <button id="cancelBtn" class="btn-secondary" style="display:none;" onclick="resetForm()">Cancel Edit</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Driver Roster</h2>
+      <div class="table-wrap">
+        <table id="driver_table"></table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    renderSidebar("drivers.html");
+    let currentDriver = null;
+
+    function resetForm() {
+      currentDriver = null;
+      document.getElementById("driver_name").value = "";
+      document.getElementById("driver_phone").value = "";
+      document.getElementById("license_number").value = "";
+      document.getElementById("formTitle").innerText = "Add Driver";
+      document.getElementById("saveBtn").innerText = "Add Driver";
+      document.getElementById("cancelBtn").style.display = "none";
+    }
+
+    async function saveDriver() {
+      const name = document.getElementById("driver_name").value.trim();
+      const phone = document.getElementById("driver_phone").value.trim();
+      const license_number = document.getElementById("license_number").value.trim();
+
+      if (!name || !phone) {
+        showToast("Please enter driver name and phone", true);
+        return;
+      }
+
+      try {
+        const params = { name, phone, license_number };
+        if (currentDriver) {
+          await apiRequest(`/update_driver/${currentDriver}`, { method: "PUT" }, params);
+          showToast("Driver updated");
+        } else {
+          await apiRequest("/add_driver", { method: "POST" }, params);
+          showToast("Driver added");
+        }
+        resetForm();
+        loadDrivers();
+      } catch (e) {}
+    }
+
+    async function loadDrivers() {
+      try {
+        const data = await apiRequest("/get_drivers");
+        const table = document.getElementById("driver_table");
+        table.innerHTML = `<tr><th>Name</th><th>Phone</th><th>License</th><th>Actions</th></tr>`;
+        data.forEach((d) => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${d.name}</td>
+            <td>${d.phone}</td>
+            <td>${d.license_number || "-"}</td>
+            <td>
+              <button class="btn-edit">Edit</button>
+              <button class="btn-danger">Delete</button>
+            </td>
+          `;
+          tr.querySelector(".btn-edit").onclick = () => editDriver(d);
+          tr.querySelector(".btn-danger").onclick = () => deleteDriver(d.id);
+          table.appendChild(tr);
+        });
+      } catch (e) {}
+    }
+
+    function editDriver(d) {
+      currentDriver = d.id;
+      document.getElementById("driver_name").value = d.name;
+      document.getElementById("driver_phone").value = d.phone;
+      document.getElementById("license_number").value = d.license_number || "";
+      document.getElementById("formTitle").innerText = "Edit Driver";
+      document.getElementById("saveBtn").innerText = "Update Driver";
+      document.getElementById("cancelBtn").style.display = "inline-block";
+    }
+
+    async function deleteDriver(id) {
+      if (!confirm("Delete this driver?")) return;
+      try {
+        await apiRequest(`/delete_driver/${id}`, { method: "DELETE" });
+        showToast("Driver deleted");
+        loadDrivers();
+      } catch (e) {}
+    }
+
+    loadDrivers();
+  </script>
+</body>
+</html>

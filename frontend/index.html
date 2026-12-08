@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Overview — FleetFlow</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="api.js"></script>
+  <script>requireAuth();</script>
+</head>
+<body>
+  <div class="sidebar"></div>
+
+  <div class="main">
+    <div class="page-header">
+      <div>
+        <h1>FleetFlow Operations</h1>
+        <p class="page-subtitle">Unified management for vehicles, drivers, trips, fuel, maintenance, payroll, and attendance.</p>
+      </div>
+      <button onclick="window.location.href='dashboard.html'">Open Live Analytics</button>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <h3>Fleet Registry</h3>
+        <p style="font-size:16px;font-weight:600;">Tipper Lorries & JCBs</p>
+        <p class="page-subtitle">Capacity, registration & unit tracking</p>
+      </div>
+      <div class="kpi-card">
+        <h3>Dispatch & Trips</h3>
+        <p style="font-size:16px;font-weight:600;">Material & Earthwork Logs</p>
+        <p class="page-subtitle">M.Sand, P.Sand, routes & JCB shift hours</p>
+      </div>
+      <div class="kpi-card">
+        <h3>Cost & Profit Ledger</h3>
+        <p style="font-size:16px;font-weight:600;">Real-Time Net Margin</p>
+        <p class="page-subtitle">Revenue minus loading, fuel, maintenance & salary</p>
+      </div>
+      <div class="kpi-card">
+        <h3>Workforce & Payroll</h3>
+        <p style="font-size:16px;font-weight:600;">Attendance & Payouts</p>
+        <p class="page-subtitle">Monthly calendar & Excel reporting</p>
+      </div>
+    </div>
+  </div>
+
+  <script>renderSidebar("index.html");</script>
+</body>
+</html>

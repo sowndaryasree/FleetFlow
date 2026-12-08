@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Sign In — FleetFlow</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="login-body">
+  <div class="login-box">
+    <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:14px;" id="loginBrand"></div>
+    <p style="color:#94a3b8;font-size:13px;margin:0 0 22px;">Operations & Fleet Management</p>
+
+    <input type="text" id="username" placeholder="Username">
+    <input type="password" id="password" placeholder="Password">
+    <button onclick="login()">Sign In</button>
+  </div>
+
+  <script src="api.js"></script>
+  <script>
+    document.getElementById("loginBrand").innerHTML = `${FLEETFLOW_SVG}<span class="brand-title" style="font-size:22px;">FleetFlow</span>`;
+
+    if (localStorage.getItem("ff_logged_in") === "true") {
+      window.location.href = "dashboard.html";
+    }
+
+    async function login() {
+      const username = document.getElementById("username").value.trim();
+      const password = document.getElementById("password").value.trim();
+
+      if (!username || !password) {
+        showToast("Enter both username and password", true);
+        return;
+      }
+
+      try {
+        await apiRequest("/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username, password }),
+        });
+        localStorage.setItem("ff_logged_in", "true");
+        window.location.href = "dashboard.html";
+      } catch (e) {
+        // Error toast already shown by apiRequest
+      }
+    }
+
+    document.getElementById("username").addEventListener("keydown", (e) => { if (e.key === "Enter") login(); });
+    document.getElementById("password").addEventListener("keydown", (e) => { if (e.key === "Enter") login(); });
+  </script>
+</body>
+</html>

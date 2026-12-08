@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Vehicles — FleetFlow</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="api.js"></script>
+  <script>requireAuth();</script>
+</head>
+<body>
+  <div class="sidebar"></div>
+
+  <div class="main">
+    <div class="page-header">
+      <div>
+        <h1>Vehicles</h1>
+        <p class="page-subtitle">Manage lorries, JCBs, registration numbers, and unit capacities.</p>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2 id="formTitle">Add Vehicle</h2>
+      <div class="form-grid">
+        <div class="field">
+          <label>Vehicle Name</label>
+          <input id="vehicle_name" placeholder="e.g. Tipper 1 / JCB 1">
+        </div>
+        <div class="field">
+          <label>Registration Number</label>
+          <input id="vehicle_number" placeholder="e.g. TN47AB1234">
+        </div>
+        <div class="field">
+          <label>Vehicle Type</label>
+          <select id="vehicle_type" onchange="vehicleTypeChange()">
+            <option value="">Select Type</option>
+            <option value="Lorry">Lorry</option>
+            <option value="JCB">JCB</option>
+          </select>
+        </div>
+        <div class="field" id="unit_box">
+          <label>Unit Capacity</label>
+          <input id="unit_capacity" placeholder="e.g. 4 Unit / 1 Unit">
+        </div>
+      </div>
+      <div class="btn-row">
+        <button id="saveBtn" onclick="saveVehicle()">Add Vehicle</button>
+        <button id="cancelBtn" class="btn-secondary" style="display:none;" onclick="resetForm()">Cancel Edit</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Fleet List</h2>
+      <div class="table-wrap">
+        <table id="vehicle_table"></table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    renderSidebar("vehicles.html");
+    let currentVehicle = null;
+
+    function vehicleTypeChange() {
+      const type = document.getElementById("vehicle_type").value;
+      document.getElementById("unit_box").style.display = type === "JCB" ? "none" : "block";
+    }
+
+    function resetForm() {
+      currentVehicle = null;
+      document.getElementById("vehicle_name").value = "";
+      document.getElementById("vehicle_number").value = "";
+      document.getElementById("vehicle_type").value = "";
+      document.getElementById("unit_capacity").value = "";
+      document.getElementById("formTitle").innerText = "Add Vehicle";
+      document.getElementById("saveBtn").innerText = "Add Vehicle";
+      document.getElementById("cancelBtn").style.display = "none";
+      vehicleTypeChange();
+    }
+
+    async function saveVehicle() {
+      const vehicle_name = document.getElementById("vehicle_name").value.trim();
+      const vehicle_number = document.getElementById("vehicle_number").value.trim();
+      const vehicle_type = document.getElementById("vehicle_type").value;
+      const unit_capacity = vehicle_type === "JCB" ? "" : document.getElementById("unit_capacity").value.trim();
+
+      if (!vehicle_name || !vehicle_number || !vehicle_type) {
+        showToast("Please fill name, number, and type", true);
+        return;
+      }
+
+      try {
+        const params = { vehicle_name, vehicle_number, vehicle_type, unit_capacity };
+        if (currentVehicle) {
+          await apiRequest(`/update_vehicle/${currentVehicle}`, { method: "PUT" }, params);
+          showToast("Vehicle updated");
+        } else {
+          await apiRequest("/add_vehicle", { method: "POST" }, params);
+          showToast("Vehicle added");
+        }
+        resetForm();
+        loadVehicles();
+      } catch (e) {}
+    }
+
+    async function loadVehicles() {
+      try {
+        const data = await apiRequest("/get_vehicles");
+        const table = document.getElementById("vehicle_table");
+        table.innerHTML = `
+          <tr><th>Name</th><th>Number</th><th>Type</th><th>Capacity</th><th>Actions</th></tr>
+        `;
+        data.forEach((v) => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${v.vehicle_name}</td>
+            <td>${v.vehicle_number}</td>
+            <td>${v.vehicle_type}</td>
+            <td>${v.unit_capacity || "-"}</td>
+            <td>
+              <button class="btn-edit">Edit</button>
+              <button class="btn-danger">Delete</button>
+            </td>
+          `;
+          tr.querySelector(".btn-edit").onclick = () => editVehicle(v);
+          tr.querySelector(".btn-danger").onclick = () => deleteVehicle(v.id);
+          table.appendChild(tr);
+        });
+      } catch (e) {}
+    }
+
+    function editVehicle(v) {
+      currentVehicle = v.id;
+      document.getElementById("vehicle_name").value = v.vehicle_name;
+      document.getElementById("vehicle_number").value = v.vehicle_number;
+      document.getElementById("vehicle_type").value = v.vehicle_type;
+      document.getElementById("unit_capacity").value = v.unit_capacity || "";
+      document.getElementById("formTitle").innerText = "Edit Vehicle";
+      document.getElementById("saveBtn").innerText = "Update Vehicle";
+      document.getElementById("cancelBtn").style.display = "inline-block";
+      vehicleTypeChange();
+    }
+
+    async function deleteVehicle(id) {
+      if (!confirm("Delete this vehicle?")) return;
+      try {
+        await apiRequest(`/delete_vehicle/${id}`, { method: "DELETE" });
+        showToast("Vehicle deleted");
+        loadVehicles();
+      } catch (e) {}
+    }
+
+    loadVehicles();
+  </script>
+</body>
+</html>

@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Fuel — FleetFlow</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="api.js"></script>
+  <script>requireAuth();</script>
+</head>
+<body>
+  <div class="sidebar"></div>
+
+  <div class="main">
+    <div class="page-header">
+      <div>
+        <h1>Fuel Logs</h1>
+        <p class="page-subtitle">Record diesel/petrol refills and automatic total calculation.</p>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2 id="formTitle">Add Fuel Entry</h2>
+      <div class="form-grid">
+        <div class="field"><label>Vehicle</label><select id="fuel_vehicle"></select></div>
+        <div class="field">
+          <label>Fuel Type</label>
+          <select id="fuel_type">
+            <option value="Diesel">Diesel</option>
+            <option value="Petrol">Petrol</option>
+          </select>
+        </div>
+        <div class="field"><label>Litres</label><input type="number" step="0.01" id="fuel_litres" placeholder="0.0"></div>
+        <div class="field"><label>Rate per Litre (₹)</label><input type="number" step="0.01" id="fuel_rate" placeholder="0.0"></div>
+        <div class="field"><label>Station</label><input id="fuel_station" placeholder="Pump name"></div>
+        <div class="field"><label>Date</label><input type="date" id="fuel_date"></div>
+      </div>
+      <div class="btn-row">
+        <button id="saveBtn" onclick="saveFuel()">Add Fuel</button>
+        <button id="cancelBtn" class="btn-secondary" style="display:none;" onclick="resetForm()">Cancel Edit</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Fuel History</h2>
+      <div class="table-wrap"><table id="fuel_table"></table></div>
+    </div>
+  </div>
+
+  <script>
+    renderSidebar("fuel.html");
+    let currentFuel = null;
+
+    function resetForm() {
+      currentFuel = null;
+      document.getElementById("fuel_vehicle").value = "";
+      document.getElementById("fuel_litres").value = "";
+      document.getElementById("fuel_rate").value = "";
+      document.getElementById("fuel_station").value = "";
+      document.getElementById("fuel_date").value = "";
+      document.getElementById("formTitle").innerText = "Add Fuel Entry";
+      document.getElementById("saveBtn").innerText = "Add Fuel";
+      document.getElementById("cancelBtn").style.display = "none";
+    }
+
+    async function loadVehicleDropdown() {
+      const data = await apiRequest("/get_vehicles");
+      const select = document.getElementById("fuel_vehicle");
+      select.innerHTML = "<option value=''>Select Vehicle</option>";
+      data.forEach((v) => {
+        select.innerHTML += `<option value="${v.vehicle_name}">${v.vehicle_name}</option>`;
+      });
+    }
+
+    async function saveFuel() {
+      const vehicle = document.getElementById("fuel_vehicle").value;
+      const fuel_type = document.getElementById("fuel_type").value;
+      const litres = Number(document.getElementById("fuel_litres").value);
+      const rate = Number(document.getElementById("fuel_rate").value);
+      const station = document.getElementById("fuel_station").value.trim();
+      const fuel_date = document.getElementById("fuel_date").value;
+
+      if (!vehicle || litres <= 0 || rate <= 0) {
+        showToast("Select vehicle and enter valid litres and rate", true);
+        return;
+      }
+
+      try {
+        const params = { vehicle, fuel_type, litres, rate, station, fuel_date };
+        if (currentFuel) {
+          await apiRequest(`/update_fuel/${currentFuel}`, { method: "PUT" }, params);
+          showToast("Fuel record updated");
+        } else {
+          await apiRequest("/add_fuel", { method: "POST" }, params);
+          showToast("Fuel record added");
+        }
+        resetForm();
+        loadFuel();
+      } catch (e) {}
+    }
+
+    async function loadFuel() {
+      const data = await apiRequest("/get_fuel");
+      const table = document.getElementById("fuel_table");
+      table.innerHTML = `<tr><th>Vehicle</th><th>Type</th><th>Litres</th><th>Rate</th><th>Total</th><th>Station</th><th>Date</th><th>Actions</th></tr>`;
+      data.forEach((f) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${f.vehicle}</td><td>${f.fuel_type}</td><td>${f.litres}</td>
+          <td>${formatMoney(f.rate)}</td><td>${formatMoney(f.total_cost)}</td>
+          <td>${f.station || "-"}</td><td>${f.fuel_date || "-"}</td>
+          <td><button class="btn-edit">Edit</button> <button class="btn-danger">Delete</button></td>
+        `;
+        tr.querySelector(".btn-edit").onclick = () => {
+          currentFuel = f.id;
+          document.getElementById("fuel_vehicle").value = f.vehicle;
+          document.getElementById("fuel_type").value = f.fuel_type;
+          document.getElementById("fuel_litres").value = f.litres;
+          document.getElementById("fuel_rate").value = f.rate;
+          document.getElementById("fuel_station").value = f.station || "";
+          document.getElementById("fuel_date").value = f.fuel_date || "";
+          document.getElementById("formTitle").innerText = "Edit Fuel Entry";
+          document.getElementById("saveBtn").innerText = "Update Fuel";
+          document.getElementById("cancelBtn").style.display = "inline-block";
+        };
+        tr.querySelector(".btn-danger").onclick = async () => {
+          if (!confirm("Delete this fuel record?")) return;
+          await apiRequest(`/delete_fuel/${f.id}`, { method: "DELETE" });
+          showToast("Fuel deleted");
+          loadFuel();
+        };
+        table.appendChild(tr);
+      });
+    }
+
+    loadVehicleDropdown().then(loadFuel);
+  </script>
+</body>
+</html>

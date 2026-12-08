@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Salary — FleetFlow</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="api.js"></script>
+  <script>requireAuth();</script>
+</head>
+<body>
+  <div class="sidebar"></div>
+
+  <div class="main">
+    <div class="page-header">
+      <div>
+        <h1>Driver Salary</h1>
+        <p class="page-subtitle">Record driver wages, advances, and monthly payouts.</p>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2 id="formTitle">Add Salary Payment</h2>
+      <div class="form-grid">
+        <div class="field"><label>Driver</label><select id="salary_driver"></select></div>
+        <div class="field"><label>Amount (₹)</label><input type="number" id="salary_amount" placeholder="0"></div>
+        <div class="field"><label>Notes</label><input id="salary_notes" placeholder="e.g. Monthly wage / Bata"></div>
+        <div class="field"><label>Date</label><input type="date" id="salary_date"></div>
+      </div>
+      <div class="btn-row">
+        <button id="saveBtn" onclick="saveSalary()">Add Salary</button>
+        <button id="cancelBtn" class="btn-secondary" style="display:none;" onclick="resetForm()">Cancel Edit</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Payment History</h2>
+      <div class="table-wrap"><table id="salary_table"></table></div>
+    </div>
+  </div>
+
+  <script>
+    renderSidebar("salary.html");
+    let currentSalary = null;
+
+    function resetForm() {
+      currentSalary = null;
+      document.getElementById("salary_driver").value = "";
+      document.getElementById("salary_amount").value = "";
+      document.getElementById("salary_notes").value = "";
+      document.getElementById("salary_date").value = "";
+      document.getElementById("formTitle").innerText = "Add Salary Payment";
+      document.getElementById("saveBtn").innerText = "Add Salary";
+      document.getElementById("cancelBtn").style.display = "none";
+    }
+
+    async function loadDrivers() {
+      const data = await apiRequest("/get_drivers");
+      const select = document.getElementById("salary_driver");
+      select.innerHTML = "<option value=''>Select Driver</option>";
+      data.forEach((d) => {
+        select.innerHTML += `<option value="${d.name}">${d.name}</option>`;
+      });
+    }
+
+    async function saveSalary() {
+      const driver_name = document.getElementById("salary_driver").value;
+      const amount = Number(document.getElementById("salary_amount").value);
+      const notes = document.getElementById("salary_notes").value.trim();
+      const salary_date = document.getElementById("salary_date").value;
+
+      if (!driver_name || amount <= 0) {
+        showToast("Select driver and enter valid amount", true);
+        return;
+      }
+
+      try {
+        const params = { driver_name, amount, notes, salary_date };
+        if (currentSalary) {
+          await apiRequest(`/update_salary/${currentSalary}`, { method: "PUT" }, params);
+          showToast("Salary updated");
+        } else {
+          await apiRequest("/add_salary", { method: "POST" }, params);
+          showToast("Salary added");
+        }
+        resetForm();
+        loadSalary();
+      } catch (e) {}
+    }
+
+    async function loadSalary() {
+      const data = await apiRequest("/get_salary");
+      const table = document.getElementById("salary_table");
+      table.innerHTML = `<tr><th>Driver</th><th>Amount</th><th>Notes</th><th>Date</th><th>Actions</th></tr>`;
+      data.forEach((s) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${s.driver_name}</td><td>${formatMoney(s.amount)}</td>
+          <td>${s.notes || "-"}</td><td>${s.salary_date || "-"}</td>
+          <td><button class="btn-edit">Edit</button> <button class="btn-danger">Delete</button></td>
+        `;
+        tr.querySelector(".btn-edit").onclick = () => {
+          currentSalary = s.id;
+          document.getElementById("salary_driver").value = s.driver_name;
+          document.getElementById("salary_amount").value = s.amount;
+          document.getElementById("salary_notes").value = s.notes || "";
+          document.getElementById("salary_date").value = s.salary_date || "";
+          document.getElementById("formTitle").innerText = "Edit Salary Payment";
+          document.getElementById("saveBtn").innerText = "Update Salary";
+          document.getElementById("cancelBtn").style.display = "inline-block";
+        };
+        tr.querySelector(".btn-danger").onclick = async () => {
+          if (!confirm("Delete this salary record?")) return;
+          await apiRequest(`/delete_salary/${s.id}`, { method: "DELETE" });
+          showToast("Salary deleted");
+          loadSalary();
+        };
+        table.appendChild(tr);
+      });
+    }
+
+    loadDrivers().then(loadSalary);
+  </script>
+</body>
+</html>

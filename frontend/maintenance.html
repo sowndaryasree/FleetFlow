@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Maintenance — FleetFlow</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="api.js"></script>
+  <script>requireAuth();</script>
+</head>
+<body>
+  <div class="sidebar"></div>
+
+  <div class="main">
+    <div class="page-header">
+      <div>
+        <h1>Maintenance</h1>
+        <p class="page-subtitle">Track vehicle servicing, repairs, and workshop expenses.</p>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2 id="formTitle">Add Maintenance Record</h2>
+      <div class="form-grid">
+        <div class="field"><label>Vehicle</label><select id="maint_vehicle"></select></div>
+        <div class="field"><label>Service / Repair Type</label><input id="maint_type" placeholder="e.g. Oil Change, Tyre, Hydraulic"></div>
+        <div class="field"><label>Cost (₹)</label><input type="number" id="maint_cost" placeholder="0"></div>
+        <div class="field"><label>Workshop</label><input id="maint_workshop" placeholder="Workshop name"></div>
+        <div class="field"><label>Date</label><input type="date" id="maintenance_date"></div>
+      </div>
+      <div class="btn-row">
+        <button id="saveBtn" onclick="saveMaintenance()">Add Maintenance</button>
+        <button id="cancelBtn" class="btn-secondary" style="display:none;" onclick="resetForm()">Cancel Edit</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Maintenance History</h2>
+      <div class="table-wrap"><table id="maintenance_table"></table></div>
+    </div>
+  </div>
+
+  <script>
+    renderSidebar("maintenance.html");
+    let currentMaintenance = null;
+
+    function resetForm() {
+      currentMaintenance = null;
+      document.getElementById("maint_vehicle").value = "";
+      document.getElementById("maint_type").value = "";
+      document.getElementById("maint_cost").value = "";
+      document.getElementById("maint_workshop").value = "";
+      document.getElementById("maintenance_date").value = "";
+      document.getElementById("formTitle").innerText = "Add Maintenance Record";
+      document.getElementById("saveBtn").innerText = "Add Maintenance";
+      document.getElementById("cancelBtn").style.display = "none";
+    }
+
+    async function loadVehicleDropdown() {
+      const data = await apiRequest("/get_vehicles");
+      const select = document.getElementById("maint_vehicle");
+      select.innerHTML = "<option value=''>Select Vehicle</option>";
+      data.forEach((v) => {
+        select.innerHTML += `<option value="${v.vehicle_name}">${v.vehicle_name}</option>`;
+      });
+    }
+
+    async function saveMaintenance() {
+      const vehicle = document.getElementById("maint_vehicle").value;
+      const maintenance_type = document.getElementById("maint_type").value.trim();
+      const cost = Number(document.getElementById("maint_cost").value);
+      const workshop = document.getElementById("maint_workshop").value.trim();
+      const maintenance_date = document.getElementById("maintenance_date").value;
+
+      if (!vehicle || !maintenance_type || cost < 0) {
+        showToast("Select vehicle and enter service details", true);
+        return;
+      }
+
+      try {
+        const params = { vehicle, maintenance_type, cost, workshop, maintenance_date };
+        if (currentMaintenance) {
+          await apiRequest(`/update_maintenance/${currentMaintenance}`, { method: "PUT" }, params);
+          showToast("Maintenance updated");
+        } else {
+          await apiRequest("/add_maintenance", { method: "POST" }, params);
+          showToast("Maintenance added");
+        }
+        resetForm();
+        loadMaintenance();
+      } catch (e) {}
+    }
+
+    async function loadMaintenance() {
+      const data = await apiRequest("/get_maintenance");
+      const table = document.getElementById("maintenance_table");
+      table.innerHTML = `<tr><th>Vehicle</th><th>Service</th><th>Cost</th><th>Workshop</th><th>Date</th><th>Actions</th></tr>`;
+      data.forEach((m) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${m.vehicle}</td><td>${m.maintenance_type}</td><td>${formatMoney(m.cost)}</td>
+          <td>${m.workshop || "-"}</td><td>${m.maintenance_date || "-"}</td>
+          <td><button class="btn-edit">Edit</button> <button class="btn-danger">Delete</button></td>
+        `;
+        tr.querySelector(".btn-edit").onclick = () => {
+          currentMaintenance = m.id;
+          document.getElementById("maint_vehicle").value = m.vehicle;
+          document.getElementById("maint_type").value = m.maintenance_type;
+          document.getElementById("maint_cost").value = m.cost;
+          document.getElementById("maint_workshop").value = m.workshop || "";
+          document.getElementById("maintenance_date").value = m.maintenance_date || "";
+          document.getElementById("formTitle").innerText = "Edit Maintenance Record";
+          document.getElementById("saveBtn").innerText = "Update Maintenance";
+          document.getElementById("cancelBtn").style.display = "inline-block";
+        };
+        tr.querySelector(".btn-danger").onclick = async () => {
+          if (!confirm("Delete this record?")) return;
+          await apiRequest(`/delete_maintenance/${m.id}`, { method: "DELETE" });
+          showToast("Maintenance deleted");
+          loadMaintenance();
+        };
+        table.appendChild(tr);
+      });
+    }
+
+    loadVehicleDropdown().then(loadMaintenance);
+  </script>
+</body>
+</html>

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Dashboard — FleetFlow</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="api.js"></script>
+  <script>requireAuth();</script>
+</head>
+<body>
+  <div class="sidebar"></div>
+
+  <div class="main">
+    <div class="page-header">
+      <div>
+        <h1>Operations Dashboard</h1>
+        <p class="page-subtitle">Live financial summary and vehicle-level profitability.</p>
+      </div>
+      <button onclick="downloadReport()">Export Excel Report</button>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi-card"><h3>Total Trips</h3><p id="total_trips">0</p></div>
+      <div class="kpi-card"><h3>Total Income</h3><p id="total_income">₹0</p></div>
+      <div class="kpi-card"><h3>Loading Cost</h3><p id="loading_expense">₹0</p></div>
+      <div class="kpi-card"><h3>Fuel Expense</h3><p id="fuel_expense">₹0</p></div>
+      <div class="kpi-card"><h3>Maintenance</h3><p id="maintenance_expense">₹0</p></div>
+      <div class="kpi-card"><h3>Driver Salary</h3><p id="salary_expense">₹0</p></div>
+      <div class="kpi-card"><h3>Net Profit</h3><p id="profit">₹0</p></div>
+    </div>
+
+    <div class="chart-grid">
+      <div class="panel">
+        <h2>Monthly Income</h2>
+        <canvas id="monthlyChart"></canvas>
+      </div>
+      <div class="panel">
+        <h2>Net Profit by Vehicle</h2>
+        <canvas id="vehicleChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    renderSidebar("dashboard.html");
+    let monthlyChart, vehicleChart;
+
+    async function loadDashboard() {
+      try {
+        const [trips, fuel, maintenance, salary] = await Promise.all([
+          apiRequest("/get_trips"),
+          apiRequest("/get_fuel"),
+          apiRequest("/get_maintenance"),
+          apiRequest("/get_salary"),
+        ]);
+
+        const income = trips.reduce((s, t) => s + (Number(t.customer_payment) || 0), 0);
+        const loadingCost = trips.reduce((s, t) => s + (Number(t.loading_cost) || 0), 0);
+        const fuelCost = fuel.reduce((s, f) => s + (Number(f.total_cost) || 0), 0);
+        const maintenanceCost = maintenance.reduce((s, m) => s + (Number(m.cost) || 0), 0);
+        const salaryCost = salary.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+        const profit = income - loadingCost - fuelCost - maintenanceCost - salaryCost;
+
+        document.getElementById("total_trips").innerText = trips.length;
+        document.getElementById("total_income").innerText = formatMoney(income);
+        document.getElementById("loading_expense").innerText = formatMoney(loadingCost);
+        document.getElementById("fuel_expense").innerText = formatMoney(fuelCost);
+        document.getElementById("maintenance_expense").innerText = formatMoney(maintenanceCost);
+        document.getElementById("salary_expense").innerText = formatMoney(salaryCost);
+
+        const profitEl = document.getElementById("profit");
+        profitEl.innerText = formatMoney(profit);
+        profitEl.style.color = profit >= 0 ? "#22c55e" : "#ef4444";
+      } catch (e) {}
+    }
+
+    async function loadCharts() {
+      try {
+        const [monthly, vehicle] = await Promise.all([
+          apiRequest("/monthly_report"),
+          apiRequest("/vehicle_report"),
+        ]);
+
+        if (monthlyChart) monthlyChart.destroy();
+        monthlyChart = new Chart(document.getElementById("monthlyChart"), {
+          type: "bar",
+          data: {
+            labels: Object.keys(monthly),
+            datasets: [{
+              label: "Monthly Income (₹)",
+              data: Object.values(monthly),
+              backgroundColor: "#38bdf8",
+              borderRadius: 6,
+            }],
+          },
+          options: {
+            plugins: { legend: { labels: { color: "#f8fafc" } } },
+            scales: {
+              x: { ticks: { color: "#94a3b8" }, grid: { color: "rgba(255,255,255,0.05)" } },
+              y: { ticks: { color: "#94a3b8" }, grid: { color: "rgba(255,255,255,0.05)" } },
+            },
+          },
+        });
+
+        if (vehicleChart) vehicleChart.destroy();
+        vehicleChart = new Chart(document.getElementById("vehicleChart"), {
+          type: "doughnut",
+          data: {
+            labels: Object.keys(vehicle),
+            datasets: [{
+              data: Object.values(vehicle),
+              backgroundColor: ["#38bdf8", "#818cf8", "#22c55e", "#f59e0b", "#f43f5e", "#06b6d4"],
+              borderWidth: 0,
+            }],
+          },
+          options: {
+            plugins: { legend: { labels: { color: "#f8fafc" } } },
+          },
+        });
+      } catch (e) {}
+    }
+
+    function downloadReport() {
+      window.open(API + "/export_full_report", "_blank");
+    }
+
+    loadDashboard();
+    loadCharts();
+  </script>
+</body>
+</html>

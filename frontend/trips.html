@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Trips — FleetFlow</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="api.js"></script>
+  <script>requireAuth();</script>
+</head>
+<body>
+  <div class="sidebar"></div>
+
+  <div class="main">
+    <div class="page-header">
+      <div>
+        <h1>Trips & Dispatch</h1>
+        <p class="page-subtitle">Log lorry material deliveries and JCB earthmoving shifts.</p>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2 id="formTitle">Log New Trip</h2>
+      <div class="form-grid">
+        <div class="field">
+          <label>Vehicle</label>
+          <select id="trip_vehicle" onchange="vehicleChange()"></select>
+        </div>
+        <div class="field">
+          <label>Driver / Operator</label>
+          <select id="trip_driver"></select>
+        </div>
+        <div class="field">
+          <label>Customer Name</label>
+          <input id="trip_customer" placeholder="Customer / Site Name">
+        </div>
+        <div class="field">
+          <label>Customer Payment (₹)</label>
+          <input type="number" id="customer_payment" placeholder="0">
+        </div>
+      </div>
+
+      <!-- LORRY FIELDS -->
+      <div id="lorry_fields" class="form-grid">
+        <div class="field">
+          <label>Material</label>
+          <select id="material_type" onchange="materialChange()">
+            <option value="M.Sand">M.Sand</option>
+            <option value="P.Sand">P.Sand</option>
+            <option value="Aggregate">Aggregate</option>
+            <option value="Sand">Sand</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        <div class="field" id="manual_mat_box" style="display:none;">
+          <label>Custom Material</label>
+          <input id="manual_material" placeholder="Enter material">
+        </div>
+        <div class="field">
+          <label>Units</label>
+          <input type="number" step="0.5" id="trip_units" placeholder="e.g. 4">
+        </div>
+        <div class="field">
+          <label>Loading Location</label>
+          <input id="loading_location" placeholder="Quarry / Crusher">
+        </div>
+        <div class="field">
+          <label>Delivery Location</label>
+          <input id="delivery_location" placeholder="Site location">
+        </div>
+        <div class="field">
+          <label>Loading Cost (₹)</label>
+          <input type="number" id="loading_cost" placeholder="0">
+        </div>
+      </div>
+
+      <!-- JCB FIELDS -->
+      <div id="jcb_fields" class="form-grid" style="display:none;">
+        <div class="field">
+          <label>Work Type</label>
+          <select id="jcb_work" onchange="workChange()">
+            <option value="Earthwork">Earthwork</option>
+            <option value="Site Cleaning">Site Cleaning</option>
+            <option value="Trenching">Trenching</option>
+            <option value="Others">Others</option>
+          </select>
+        </div>
+        <div class="field" id="manual_work_box" style="display:none;">
+          <label>Custom Work Type</label>
+          <input id="manual_work" placeholder="Enter work type">
+        </div>
+        <div class="field">
+          <label>Site Location</label>
+          <input id="jcb_location" placeholder="Work location">
+        </div>
+        <div class="field">
+          <label>Start Time</label>
+          <input type="time" id="start_time">
+        </div>
+        <div class="field">
+          <label>End Time</label>
+          <input type="time" id="end_time">
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div class="field">
+          <label>Start Date</label>
+          <input type="date" id="start_date">
+        </div>
+        <div class="field">
+          <label>End Date</label>
+          <input type="date" id="end_date">
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button id="saveBtn" onclick="saveTrip()">Add Trip</button>
+        <button id="cancelBtn" class="btn-secondary" style="display:none;" onclick="resetForm()">Cancel Edit</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Trip History</h2>
+      <div class="table-wrap">
+        <table id="trip_table"></table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    renderSidebar("trips.html");
+    let currentTrip = null;
+
+    function isJcbSelected() {
+      const select = document.getElementById("trip_vehicle");
+      const opt = select.options[select.selectedIndex];
+      return opt && (opt.dataset.type || "").toUpperCase() === "JCB";
+    }
+
+    function vehicleChange() {
+      const jcb = isJcbSelected();
+      document.getElementById("lorry_fields").style.display = jcb ? "none" : "grid";
+      document.getElementById("jcb_fields").style.display = jcb ? "grid" : "none";
+    }
+
+    function materialChange() {
+      const show = document.getElementById("material_type").value === "Other";
+      document.getElementById("manual_mat_box").style.display = show ? "block" : "none";
+    }
+
+    function workChange() {
+      const show = document.getElementById("jcb_work").value === "Others";
+      document.getElementById("manual_work_box").style.display = show ? "block" : "none";
+    }
+
+    function resetForm() {
+      currentTrip = null;
+      document.getElementById("trip_vehicle").value = "";
+      document.getElementById("trip_driver").value = "";
+      document.getElementById("trip_customer").value = "";
+      document.getElementById("customer_payment").value = "";
+      document.getElementById("trip_units").value = "";
+      document.getElementById("loading_location").value = "";
+      document.getElementById("delivery_location").value = "";
+      document.getElementById("loading_cost").value = "";
+      document.getElementById("jcb_location").value = "";
+      document.getElementById("start_time").value = "";
+      document.getElementById("end_time").value = "";
+      document.getElementById("start_date").value = "";
+      document.getElementById("end_date").value = "";
+      document.getElementById("formTitle").innerText = "Log New Trip";
+      document.getElementById("saveBtn").innerText = "Add Trip";
+      document.getElementById("cancelBtn").style.display = "none";
+      vehicleChange();
+    }
+
+    async function loadDropdowns() {
+      try {
+        const [vehicles, drivers] = await Promise.all([
+          apiRequest("/get_vehicles"),
+          apiRequest("/get_drivers"),
+        ]);
+
+        const vSel = document.getElementById("trip_vehicle");
+        vSel.innerHTML = "<option value=''>Select Vehicle</option>";
+        vehicles.forEach((v) => {
+          vSel.innerHTML += `<option value="${v.vehicle_name}" data-type="${v.vehicle_type}">${v.vehicle_name} (${v.vehicle_type})</option>`;
+        });
+
+        const dSel = document.getElementById("trip_driver");
+        dSel.innerHTML = "<option value=''>Select Driver</option>";
+        drivers.forEach((d) => {
+          dSel.innerHTML += `<option value="${d.name}">${d.name}</option>`;
+        });
+      } catch (e) {}
+    }
+
+    async function saveTrip() {
+      const vehicle = document.getElementById("trip_vehicle").value;
+      const driver = document.getElementById("trip_driver").value;
+      const customer = document.getElementById("trip_customer").value.trim();
+      const customer_payment = Number(document.getElementById("customer_payment").value) || 0;
+      const start_date = document.getElementById("start_date").value;
+      const end_date = document.getElementById("end_date").value;
+
+      if (!vehicle || !driver || !customer) {
+        showToast("Vehicle, driver, and customer are required", true);
+        return;
+      }
+
+      const jcb = isJcbSelected();
+      let material_type = "";
+      let units = 0;
+      let loading_location = "";
+      let delivery_location = "";
+      let loading_cost = 0;
+      let work_type = "";
+      let work_location = "";
+      let start_time = "";
+      let end_time = "";
+
+      if (jcb) {
+        const w = document.getElementById("jcb_work").value;
+        work_type = w === "Others" ? document.getElementById("manual_work").value.trim() : w;
+        work_location = document.getElementById("jcb_location").value.trim();
+        start_time = document.getElementById("start_time").value;
+        end_time = document.getElementById("end_time").value;
+      } else {
+        const m = document.getElementById("material_type").value;
+        material_type = m === "Other" ? document.getElementById("manual_material").value.trim() : m;
+        units = Number(document.getElementById("trip_units").value) || 0;
+        loading_location = document.getElementById("loading_location").value.trim();
+        delivery_location = document.getElementById("delivery_location").value.trim();
+        loading_cost = Number(document.getElementById("loading_cost").value) || 0;
+      }
+
+      const params = {
+        vehicle, driver, customer, material_type, units,
+        loading_location, delivery_location, work_type, work_location,
+        loading_cost, customer_payment, start_date, end_date, start_time, end_time,
+      };
+
+      try {
+        if (currentTrip) {
+          await apiRequest(`/update_trip/${currentTrip}`, { method: "PUT" }, params);
+          showToast("Trip updated");
+        } else {
+          await apiRequest("/add_trip", { method: "POST" }, params);
+          showToast("Trip added");
+        }
+        resetForm();
+        loadTrips();
+      } catch (e) {}
+    }
+
+    async function loadTrips() {
+      try {
+        const data = await apiRequest("/get_trips");
+        const table = document.getElementById("trip_table");
+        table.innerHTML = `
+          <tr>
+            <th>Vehicle</th><th>Driver</th><th>Material / Work</th>
+            <th>Customer</th><th>Date</th><th>Payment</th><th>Actions</th>
+          </tr>
+        `;
+        data.forEach((t) => {
+          const detail = t.work_type || (t.material_type ? `${t.material_type} (${t.units || 0}u)` : "-");
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${t.vehicle}</td>
+            <td>${t.driver}</td>
+            <td>${detail}</td>
+            <td>${t.customer}</td>
+            <td>${t.start_date || "-"}</td>
+            <td>${formatMoney(t.customer_payment)}</td>
+            <td>
+              <button class="btn-edit">Edit</button>
+              <button class="btn-danger">Delete</button>
+            </td>
+          `;
+          tr.querySelector(".btn-edit").onclick = () => editTrip(t);
+          tr.querySelector(".btn-danger").onclick = () => deleteTrip(t.id);
+          table.appendChild(tr);
+        });
+      } catch (e) {}
+    }
+
+    function editTrip(t) {
+      currentTrip = t.id;
+      document.getElementById("trip_vehicle").value = t.vehicle;
+      vehicleChange();
+      document.getElementById("trip_driver").value = t.driver;
+      document.getElementById("trip_customer").value = t.customer;
+      document.getElementById("customer_payment").value = t.customer_payment || 0;
+      document.getElementById("start_date").value = t.start_date || "";
+      document.getElementById("end_date").value = t.end_date || "";
+
+      if (isJcbSelected()) {
+        document.getElementById("jcb_location").value = t.work_location || "";
+        document.getElementById("start_time").value = (t.start_time || "").slice(0, 5);
+        document.getElementById("end_time").value = (t.end_time || "").slice(0, 5);
+      } else {
+        document.getElementById("trip_units").value = t.units || 0;
+        document.getElementById("loading_location").value = t.loading_location || "";
+        document.getElementById("delivery_location").value = t.delivery_location || "";
+        document.getElementById("loading_cost").value = t.loading_cost || 0;
+      }
+
+      document.getElementById("formTitle").innerText = "Edit Trip";
+      document.getElementById("saveBtn").innerText = "Update Trip";
+      document.getElementById("cancelBtn").style.display = "inline-block";
+    }
+
+    async function deleteTrip(id) {
+      if (!confirm("Delete this trip?")) return;
+      try {
+        await apiRequest(`/delete_trip/${id}`, { method: "DELETE" });
+        showToast("Trip deleted");
+        loadTrips();
+      } catch (e) {}
+    }
+
+    loadDropdowns().then(loadTrips);
+  </script>
+</body>
+</html>
