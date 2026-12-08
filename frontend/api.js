@@ -46,6 +46,13 @@ if (!document.querySelector('meta[name="viewport"]')) {
   meta.content = "width=device-width, initial-scale=1.0";
   document.head.appendChild(meta);
 }
+if (!document.querySelector('link[rel*="icon"]')) {
+  const link = document.createElement("link");
+  link.rel = "icon";
+  link.type = "image/svg+xml";
+  link.href = "/favicon.svg";
+  document.head.appendChild(link);
+}
 const API = "/api";
 
 const FLEETFLOW_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="30" height="30"><defs><linearGradient id="ffGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#818cf8"/></linearGradient></defs><rect x="4" y="4" width="56" height="56" rx="14" fill="#0f172a" stroke="url(#ffGrad)" stroke-width="3"/><path d="M20 42V22h24v4.5H25.5v4.2H40v4.5H25.5V42H20z" fill="url(#ffGrad)"/><circle cx="43" cy="41" r="3.5" fill="#38bdf8"/></svg>`;
